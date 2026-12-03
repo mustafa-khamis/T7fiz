@@ -49,8 +49,8 @@ function PanelBones({ rows = 3 }) {
 /**
  * Sessions repeat every week at the same local time, so they are shown as a
  * timetable (day, time, length), never as calendar dates. Today's row carries
- * the action for today's occurrence: enter when live, open it (staff), or
- * when it starts.
+ * the action for today's occurrence; Sheikhs also reach every other day's next
+ * occurrence, since they may start a session whenever they choose.
  */
 export function SessionsPanel({ circle, staff }) {
   const { t, locale, formatters } = useI18n();
@@ -95,7 +95,13 @@ export function SessionsPanel({ circle, staff }) {
               .filter(Boolean)
               .map((slot) => {
                 const isToday = slot.weekday === today.weekday;
-                const occurrence = isToday ? todays.find((s) => s.status === 'live') ?? todays.find((s) => s.status === 'scheduled') ?? todays.find((s) => s.status === 'ended') : null;
+                // Today: today's occurrence. Other days: a live one, or — for Sheikhs, who may start any
+                // session whenever they choose — that day's next occurrence.
+                const ofDay = occurrences.filter((s) => zonedDay(s.startsAt, circle.timeZone).weekday === slot.weekday);
+                const occurrence = isToday
+                  ? todays.find((s) => s.status === 'live') ?? todays.find((s) => s.status === 'scheduled') ?? todays.find((s) => s.status === 'ended')
+                  : ofDay.find((s) => s.status === 'live') ??
+                    (staff ? ofDay.filter((s) => s.status === 'scheduled' && new Date(s.startsAt).getTime() > now).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] : null);
                 return (
                   <li key={slot.id} className={learn.sessionItem} data-live={occurrence?.status === 'live'} data-today={isToday}>
                     <span className={learn.when}>

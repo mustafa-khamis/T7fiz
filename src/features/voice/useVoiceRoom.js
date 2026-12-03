@@ -40,6 +40,9 @@ export function useVoiceRoom(tokenPath) {
   const roomRef = useRef(null);
   const audioRef = useRef(null);
   const leavingRef = useRef(false);
+  // The join in progress (one at a time): a second call, or one that finishes after
+  // leaving, must never leave an extra connection playing the same voices again.
+  const joiningRef = useRef(null);
 
   const snapshot = useCallback((room) => {
     if (roomRef.current !== room) return;
@@ -57,19 +60,23 @@ export function useVoiceRoom(tokenPath) {
   const teardown = useCallback(() => {
     const room = roomRef.current;
     roomRef.current = null;
+    joiningRef.current = null;
     if (room) room.disconnect();
     if (audioRef.current) audioRef.current.replaceChildren();
   }, []);
 
   /** Enters the room. `{ mic: true }` also opens the microphone when allowed (the Sheikh). */
   const join = useCallback(async (options) => {
-    if (roomRef.current) return;
+    if (roomRef.current || joiningRef.current) return;
+    const attempt = {};
+    joiningRef.current = attempt;
     const openMic = options?.mic === true;
     leavingRef.current = false;
     setState({ ...initial, status: 'connecting' });
     let room;
     try {
       const [lk, grant] = await Promise.all([import('livekit-client'), api.post(tokenPath, {})]);
+      if (joiningRef.current !== attempt) return; // left (or a new join started) while waiting
       const { Room, RoomEvent, DisconnectReason, AudioPresets } = lk;
       room = new Room({
         adaptiveStream: false,
@@ -99,7 +106,8 @@ export function useVoiceRoom(tokenPath) {
         room.on(event, refresh);
       }
       room.on(RoomEvent.TrackSubscribed, (track) => {
-        if (track.kind === 'audio' && audioRef.current) audioRef.current.append(track.attach());
+        // One <audio> per voice: attaching again would play it twice, heard as an echo.
+        if (track.kind === 'audio' && audioRef.current && track.attachedElements.length === 0) audioRef.current.append(track.attach());
         refresh();
       });
       room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -118,7 +126,12 @@ export function useVoiceRoom(tokenPath) {
       });
 
       await room.connect(grant.url, grant.token, { autoSubscribe: true });
-      if (roomRef.current !== room) return;
+      if (roomRef.current !== room) {
+        // Left while connecting: close this connection instead of leaving it playing.
+        room.disconnect();
+        return;
+      }
+      joiningRef.current = null;
       setState((s) => ({ ...s, status: 'connected' }));
       if (openMic && room.localParticipant.permissions?.canPublish) {
         try {
@@ -129,6 +142,8 @@ export function useVoiceRoom(tokenPath) {
       }
       snapshot(room);
     } catch (error) {
+      if (joiningRef.current === attempt) joiningRef.current = null;
+      room?.disconnect();
       if (room && roomRef.current === room) teardown();
       setState({ ...initial, status: 'error', error: error?.code ? error : 'connection' });
     }
