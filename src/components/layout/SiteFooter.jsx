@@ -17,6 +17,7 @@ export function SiteFooter() {
         <nav className={styles.links} aria-label={t('footer.legalNav')}>
           <Link to="/privacy">{t('footer.privacy')}</Link>
           <Link to="/terms">{t('footer.terms')}</Link>
+          <Link to="/feedback">{t('footer.feedback')}</Link>
         </nav>
         <p className={styles.muted}>{t('footer.copyright', { year: formatters.integer(year) })}</p>
       </div>

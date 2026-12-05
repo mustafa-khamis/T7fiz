@@ -38,3 +38,26 @@ describe('create a circle from the circles page', () => {
     expect(link.getAttribute('href')).toBe('/main-circles/new?institutionId=in1');
   });
 });
+
+describe('circle overview for the people who run it', () => {
+  const CIRCLE = 'a987051e-a4ec-4085-b14a-5041de9551e7';
+  const circle = {
+    id: CIRCLE, name: 'This is the Second', description: null, status: 'active', enrollmentPolicy: 'approval_required', effectiveEnrollment: 'approval_required', capacity: 20, seatsAvailable: 20, activeCount: 0,
+    teachingLanguage: 'ar', timeZone: 'Africa/Cairo', requirements: null, sheikhs: [], mainCircle: { id: 'm1', name: 'This is the Second' }, institution: null, myMembership: null, canManage: true, isSheikh: false,
+  };
+  it('shows the next session, requests and students instead of the join card (no crash on the weekday format)', async () => {
+    const later = new Date(Date.now() + 3 * 3600_000).toISOString();
+    const api = apiWith({
+      [`/api/v1/circles/${CIRCLE}`]: circle,
+      [`/api/v1/circles/${CIRCLE}/sessions`]: [{ id: 's1', circleId: CIRCLE, startsAt: later, endsAt: new Date(Date.now() + 4 * 3600_000).toISOString(), status: 'scheduled' }],
+      [`/api/v1/circles/${CIRCLE}/members`]: [{ id: 'p1', student: { id: 'x', name: 'أحمد' }, status: 'pending' }],
+      [`/api/v1/circles/${CIRCLE}/schedules`]: [],
+    });
+    renderApp(`/circles/${CIRCLE}`, { authClient: signedIn(), api });
+    expect(await screen.findByText('الجلسة القادمة')).toBeTruthy();
+    expect((await screen.findByRole('link', { name: 'فتح الجلسة' })).getAttribute('href')).toBe('/sessions/s1');
+    expect(screen.getByText('طلب انضمام')).toBeTruthy();
+    expect(screen.queryByText(/متبقٍّ/)).toBeNull();
+    expect(screen.getByText('أنت مشرف الحلقة')).toBeTruthy();
+  });
+});

@@ -1,0 +1,87 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-block-size: 70vh;
+  padding: var(--space-7) var(--gutter);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: min(40rem, 100%);
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.emblem {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  inline-size: 5.5rem;
+  block-size: 5.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  color: var(--color-accent);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-h2, 1.6rem);
+}
+
+.body {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.8;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.report {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.reportTitle {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.details {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.details summary {
+  cursor: pointer;
+}
+
+.details pre {
+  max-block-size: 14rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+}

@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { EmailField, SelectField, TextField } from '../../components/ui/Field.jsx';
 import { EmptyState, LoadError, StatusBadge } from '../../components/ui/Status.jsx';
-import { ButtonBone, Lines, SkeletonRegion } from '../../components/ui/Skeleton.jsx';
+import { Bone, ButtonBone, Lines, SkeletonRegion } from '../../components/ui/Skeleton.jsx';
 import { NotFoundPage } from '../../app/NotFoundPage.jsx';
 import { EnrollmentLabel, Seats } from './CircleCard.jsx';
 import { enrollmentChoices } from '../manage/enrollment.js';
@@ -428,9 +428,14 @@ function StaffSummary({ circle }) {
     <section className={styles.summary} aria-label={t('circles.summary.label')}>
       <div className={styles.summaryNext} data-live={Boolean(live)}>
         <p className={styles.summaryLabel}>{live ? t('circles.summary.liveNow') : t('circles.summary.next')}</p>
-        {next ? (
+        {sessions.status === 'loading' ? (
+          <SkeletonRegion className={styles.headerMain}>
+            <Lines widths={['10rem']} />
+            <ButtonBone size="sm" width="7rem" />
+          </SkeletonRegion>
+        ) : next ? (
           <>
-            <p className={styles.summaryValue}>{formatters.dateTime(next.startsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</p>
+            <p className={styles.summaryValue}>{formatters.dateTime(next.startsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: circle.timeZone })}</p>
             <Button to={`/sessions/${next.id}`} size="sm">
               {live ? t('circles.summary.enter') : t('circles.summary.open')}
             </Button>
@@ -445,11 +450,11 @@ function StaffSummary({ circle }) {
         )}
       </div>
       <Link to="members" className={styles.stat} data-attention={pending > 0}>
-        <span className={styles.statValue}>{formatters.integer(pending)}</span>
+        <span className={styles.statValue}>{members.status === 'loading' ? <Bone width="2.5rem" height="1.75rem" /> : formatters.integer(pending)}</span>
         <span className={styles.statLabel}>{t('circles.summary.requests', { count: pending })}</span>
       </Link>
       <Link to="members" className={styles.stat}>
-        <span className={styles.statValue}>{formatters.integer(active)}</span>
+        <span className={styles.statValue}>{members.status === 'loading' ? <Bone width="2.5rem" height="1.75rem" /> : formatters.integer(active)}</span>
         <span className={styles.statLabel}>{t('circles.summary.students', { count: active })}</span>
       </Link>
       <Link to={circle.canManage ? 'settings' : 'schedule'} className={styles.stat}>

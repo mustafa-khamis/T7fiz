@@ -111,3 +111,54 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Islamic geometric pattern (star-and-cross lattice, lines only) ----
+   A mask, so the lines take the theme's own colour (light and dark). Fills the
+   open space behind the page; cards and panels stay solid and readable. */
+:root {
+  --girih: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' fill='none' stroke='black' stroke-width='1.1' stroke-linejoin='round'%3E%3Crect x='18' y='18' width='36' height='36'/%3E%3Cpath d='M36 10.5 61.5 36 36 61.5 10.5 36Z'/%3E%3Cpath d='M36 0v10.5M36 61.5V72M0 36h10.5M61.5 36H72M0 0l18 18M72 0 54 18M0 72l18-18M72 72 54 54'/%3E%3Ccircle cx='36' cy='36' r='6'/%3E%3C/svg%3E");
+  --pattern-color: var(--color-accent);
+  --pattern-opacity: 0.08;
+  --pattern-size: 72px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --pattern-opacity: 0.085;
+  }
+}
+
+:root[data-theme='dark'] {
+  --pattern-opacity: 0.085;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--pattern-color);
+  opacity: var(--pattern-opacity);
+  -webkit-mask: var(--girih) center / var(--pattern-size) repeat;
+  mask: var(--girih) center / var(--pattern-size) repeat;
+}
+
+/* A stronger panel of the pattern for special surfaces (error page, sign-in). */
+.girih-panel {
+  position: relative;
+  isolation: isolate;
+}
+
+.girih-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--pattern-color);
+  opacity: calc(var(--pattern-opacity) * 2);
+  -webkit-mask: var(--girih) center / 56px repeat;
+  mask: var(--girih) center / 56px repeat;
+}

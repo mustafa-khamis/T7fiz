@@ -570,3 +570,90 @@ export function AuditTab() {
     </div>
   );
 }
+
+// ---- Feedback (error reports and suggestions) -------------------------------------------------------
+function FeedbackCard({ item, onChanged }) {
+  const { t, formatters } = useI18n();
+  const mutation = useMutation();
+  const [note, setNote] = useState(item.adminNote ?? '');
+  const mark = (status) =>
+    mutation.run(status, (api) => api.post(`/api/v1/admin/feedback/${item.id}`, { status, ...(note.trim() ? { note: note.trim() } : {}) }), { then: onChanged });
+  return (
+    <li className={styles.card}>
+      <div className={styles.cardHead}>
+        <h3 className={styles.cardTitle}>{t(`adminTools.feedback.kinds.${item.kind}`)}</h3>
+        <StatusBadge status={item.status === 'new' ? 'pending' : item.status === 'reviewed' ? 'active' : 'completed'} />
+      </div>
+      <p className={styles.meta}>
+        {item.user ? `${item.user.name ?? ''} · ${item.user.email ?? ''}` : t('adminTools.feedback.anonymous')} · {formatters.dateTime(item.createdAt)}
+        {item.page && (
+          <>
+            {' · '}
+            <bdi dir="ltr">{item.page}</bdi>
+          </>
+        )}
+      </p>
+      {item.message && (
+        <p className={styles.description} dir="auto">
+          {item.message}
+        </p>
+      )}
+      {item.errorMessage && (
+        <details className={styles.description}>
+          <summary dir="ltr">{item.errorMessage}</summary>
+          <pre dir="ltr" className={styles.stack}>
+            {[item.errorStack, item.userAgent && `\n${item.userAgent}`].filter(Boolean).join('\n')}
+          </pre>
+        </details>
+      )}
+      {mutation.error && <Alert tone="danger">{errorMessage(t, mutation.error)}</Alert>}
+      <TextAreaField label={t('adminTools.feedback.note')} optional rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className={styles.cardActions}>
+        {item.status !== 'reviewed' && (
+          <Button size="sm" variant="secondary" loading={mutation.busy === 'reviewed'} onClick={() => mark('reviewed')}>
+            {t('adminTools.feedback.markReviewed')}
+          </Button>
+        )}
+        {item.status !== 'resolved' && (
+          <Button size="sm" loading={mutation.busy === 'resolved'} onClick={() => mark('resolved')}>
+            {t('adminTools.feedback.markResolved')}
+          </Button>
+        )}
+        {item.status !== 'new' && (
+          <Button size="sm" variant="quiet" loading={mutation.busy === 'new'} onClick={() => mark('new')}>
+            {t('adminTools.feedback.reopen')}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function FeedbackTab() {
+  const { t } = useI18n();
+  const [status, setStatus] = useState('new');
+  const query = useApiQuery(`/api/v1/admin/feedback${status ? `?status=${status}` : ''}`);
+  return (
+    <div className={styles.tab}>
+      <div className={styles.filters}>
+        <SelectField label={t('admin.filterLabel')} value={status} onChange={(e) => setStatus(e.target.value)}>
+          {['new', 'reviewed', 'resolved', ''].map((s) => (
+            <option key={s || 'all'} value={s}>
+              {t(`adminTools.feedback.status.${s || 'all'}`)}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+      {query.status === 'loading' && <ReviewListSkeleton />}
+      {query.status === 'error' && <LoadError error={query.error} onRetry={query.reload} />}
+      {query.status === 'ready' && query.data.length === 0 && <EmptyState title={t('adminTools.feedback.empty')} />}
+      {query.status === 'ready' && query.data.length > 0 && (
+        <ul className={styles.list}>
+          {query.data.map((item) => (
+            <FeedbackCard key={item.id} item={item} onChanged={query.reload} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

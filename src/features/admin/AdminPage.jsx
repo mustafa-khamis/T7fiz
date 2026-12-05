@@ -15,7 +15,7 @@ import { NotFoundPage } from '../../app/NotFoundPage.jsx';
 import { ApplicationQueue } from '../applications/ApplicationQueue.jsx';
 import styles from './AdminPage.module.css';
 import { ReviewListSkeleton, AdminSkeleton } from './AdminSkeletons.jsx';
-import { AuditTab, BillingTab, ReportsTab, SettingsTab, UsersTab } from './AdminTools.jsx';
+import { AuditTab, BillingTab, FeedbackTab, ReportsTab, SettingsTab, UsersTab } from './AdminTools.jsx';
 
 
 // ---- Sheikh approvals --------------------------------------------------------
@@ -248,6 +248,7 @@ function AdminConsole({ isAdmin }) {
   const pendingInstitutions = useApiQuery('/api/v1/admin/institutions?status=pending_review', { enabled: isAdmin });
   const pendingCircles = useApiQuery('/api/v1/admin/main-circles?status=pending_review', { enabled: isAdmin });
   const openReports = useApiQuery('/api/v1/admin/reports?status=open', { enabled: isAdmin });
+  const newFeedback = useApiQuery('/api/v1/admin/feedback?status=new', { enabled: isAdmin });
 
   return (
     <div className={styles.page}>
@@ -269,6 +270,7 @@ function AdminConsole({ isAdmin }) {
                 { id: 'users', label: t('adminTools.tabs.users') },
                 { id: 'billing', label: t('adminTools.tabs.billing') },
                 { id: 'reports', label: t('adminTools.tabs.reports'), count: openReports.data?.length ?? 0 },
+                { id: 'feedback', label: t('adminTools.tabs.feedback'), count: newFeedback.data?.length ?? 0 },
                 { id: 'settings', label: t('adminTools.tabs.settings') },
                 { id: 'audit', label: t('adminTools.tabs.audit') },
               ]
@@ -286,6 +288,7 @@ function AdminConsole({ isAdmin }) {
         {tab === 'users' && <UsersTab />}
         {tab === 'billing' && <BillingTab />}
         {tab === 'reports' && <ReportsTab />}
+        {tab === 'feedback' && <FeedbackTab />}
         {tab === 'settings' && <SettingsTab />}
         {tab === 'audit' && <AuditTab />}
       </Tabs>

@@ -9,6 +9,8 @@ export function localeTag(locale, numberingSystem = 'auto') {
   return numberingSystem === 'auto' ? locale : `${locale}-u-nu-${numberingSystem}`;
 }
 
+const PARTS = ['weekday', 'era', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits', 'timeZoneName'];
+
 export function createFormatters(locale, numberingSystem = 'auto') {
   const tag = localeTag(locale, numberingSystem);
   const numberFormat = new Intl.NumberFormat(tag);
@@ -21,9 +23,11 @@ export function createFormatters(locale, numberingSystem = 'auto') {
     integer: (value) => integerFormat.format(value),
     dateTime: (value, { timeZone, ...options } = {}) =>
       new Intl.DateTimeFormat(tag, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        ...options,
+        // Intl refuses styles mixed with individual parts (weekday, hour…): the defaults apply only without parts.
+        // A style key given as undefined turns that default off (e.g. time only).
+        ...Object.fromEntries(
+          Object.entries({ ...(PARTS.some((part) => options[part] !== undefined) ? {} : { dateStyle: 'medium', timeStyle: 'short' }), ...options }).filter(([, v]) => v !== undefined),
+        ),
         ...(timeZone ? { timeZone } : {}),
       }).format(value instanceof Date ? value : new Date(value)),
     date: (value, options = {}) => new Intl.DateTimeFormat(tag, { dateStyle: 'long', ...options }).format(value instanceof Date ? value : new Date(value)),
