@@ -317,17 +317,16 @@ export function RevisionPanel({ circle }) {
     setError(invitee ? null : t('learning.chooseClassmate'));
     if (!invitee) return;
     const body = { inviteeId: invitee, ...(message.trim() ? { message: message.trim() } : {}) };
-    if (await send.run('send', (api) => api.post(`/api/v1/circles/${circle.id}/revisions`, body))) {
+    if (await send.run('send', (api) => api.post(`/api/v1/circles/${circle.id}/revisions`, body), { then: revisions.reload })) {
       setInvitee('');
       setMessage('');
       setSent(true);
-      revisions.reload();
     }
   }
 
   async function respond(id, action) {
-    const result = await act.run(`${id}:${action}`, (api) => api.post(`/api/v1/revisions/${id}/${action}`, {}));
-    revisions.reload();
+    const result = await act.run(`${id}:${action}`, (api) => api.post(`/api/v1/revisions/${id}/${action}`, {}), { then: revisions.reload });
+    if (!result) revisions.reload();
     return result;
   }
 
@@ -452,9 +451,8 @@ function ChannelView({ circle, channel, staff, onRead }) {
     event.preventDefault();
     const text = body.trim();
     if (!text) return;
-    if (await send.run('send', (api) => api.post(`/api/v1/circles/${circle.id}/messages`, { channel, body: text }))) {
+    if (await send.run('send', (api) => api.post(`/api/v1/circles/${circle.id}/messages`, { channel, body: text }), { then: query.reload })) {
       setBody('');
-      query.reload();
     }
   }
 

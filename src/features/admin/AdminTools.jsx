@@ -291,9 +291,8 @@ export function BillingTab() {
   async function subscribe(event) {
     event.preventDefault();
     if (!choice.institutionId || !choice.planId) return;
-    if (await create.run('sub', (api) => api.post('/api/v1/admin/subscriptions', choice))) {
+    if (await create.run('sub', (api) => api.post('/api/v1/admin/subscriptions', choice), { then: subs.reload })) {
       setChoice({ institutionId: '', planId: '' });
-      subs.reload();
     }
   }
 

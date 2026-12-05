@@ -66,7 +66,7 @@ export function CheckEmailPage() {
   async function done() {
     remembered.set(null);
     if (signedIn) await reload();
-    navigate(typeof returnTo === 'string' && returnTo.startsWith('/') ? returnTo : signedIn ? '/account' : '/circles', { replace: true });
+    navigate(typeof returnTo === 'string' && returnTo.startsWith('/') ? returnTo : '/my-circles', { replace: true });
   }
 
   if (signedIn && me?.emailVerified) {

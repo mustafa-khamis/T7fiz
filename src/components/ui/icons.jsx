@@ -157,3 +157,41 @@ export const CloseIcon = (props) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </Icon>
 );
+
+export const ShareIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="18" cy="5" r="2.5" />
+    <circle cx="6" cy="12" r="2.5" />
+    <circle cx="18" cy="19" r="2.5" />
+    <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" />
+  </Icon>
+);
+
+export const PlusIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const GroupsIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M16 14.4c2.6.2 4.4 1.9 5 4.6" />
+  </Icon>
+);
+
+export const SearchIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </Icon>
+);
+
+export const PersonIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M4.5 20c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6" />
+  </Icon>
+);

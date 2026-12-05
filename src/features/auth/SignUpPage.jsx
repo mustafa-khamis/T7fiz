@@ -34,7 +34,7 @@ export function SignUpPage() {
   const errorRef = useRef(null);
   useFocusWhen(errorRef, error);
 
-  if (auth.status === 'signedIn') return <Navigate to="/account" replace />;
+  if (auth.status === 'signedIn') return <Navigate to="/my-circles" replace />;
 
   const submit = handleSubmit(async (values) => {
     setSubmitting(true);
@@ -51,7 +51,7 @@ export function SignUpPage() {
         ...(timeZone ? { timeZone } : {}),
       });
       // The API answers the same way for new and existing emails.
-      navigate('/check-email', { state: { email } });
+      await navigate('/check-email', { state: { email } });
     } catch (caught) {
       setError(caught);
       setSubmitting(false);
@@ -74,7 +74,7 @@ export function SignUpPage() {
           {errorMessage(t, error)}
         </Alert>
       )}
-      <GoogleButton returnTo="/account" />
+      <GoogleButton returnTo="/my-circles" />
       <form ref={formRef} className={styles.form} onSubmit={submit} noValidate>
         <TextField
           label={t('auth.signUp.displayName')}

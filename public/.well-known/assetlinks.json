@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.t7fiz.app.dev",
+      "sha256_cert_fingerprints": [
+        "68:DD:2C:DA:24:B1:8B:89:5E:3B:E6:AE:FD:B4:3B:B6:11:15:E2:08:05:91:AD:1F:6A:49:5F:F3:C5:9A:99:CF"
+      ]
+    }
+  }
+]

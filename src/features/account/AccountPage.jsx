@@ -11,7 +11,6 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { errorMessage } from '../../i18n/errors.js';
 import { AvatarField } from './AvatarField.jsx';
-import { MyCircles } from './MyCircles.jsx';
 import { AccountBodySkeleton } from './AccountSkeleton.jsx';
 import { SkeletonRegion } from '../../components/ui/Skeleton.jsx';
 import { timeZoneOptions } from '../../lib/time-zones.js';
@@ -199,7 +198,6 @@ export function AccountPage() {
       <>
         {!me.emailVerified && <VerifyEmailBanner email={me.email} />}
         <AccountForm key={me.id} me={me} />
-        <MyCircles />
       </>
     );
   }

@@ -168,10 +168,12 @@ export function NewInstitutionPage() {
     t,
   });
   const submit = handleSubmit(async (v) => {
-    const created = await mutation.run('create', (api) =>
-      api.post('/api/v1/institutions', { kind: v.kind, name: v.name.trim(), audience: v.audience, timeZone: v.timeZone, ...(v.description.trim() ? { description: v.description.trim() } : {}) }),
+    await mutation.run(
+      'create',
+      (api) =>
+        api.post('/api/v1/institutions', { kind: v.kind, name: v.name.trim(), audience: v.audience, timeZone: v.timeZone, ...(v.description.trim() ? { description: v.description.trim() } : {}) }),
+      { then: (created) => navigate(`/institutions/${created.id}`, { replace: true }) },
     );
-    if (created) navigate(`/institutions/${created.id}`, { replace: true });
   });
 
   return (

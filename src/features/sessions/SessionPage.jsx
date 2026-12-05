@@ -14,6 +14,9 @@ import { invalidRanges, parseAyah } from './ranges.js';
 import styles from './Sessions.module.css';
 import { SessionSkeleton } from './SessionSkeletons.jsx';
 import { VoicePanel } from '../voice/VoicePanel.jsx';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx';
+import { useMe } from '../account/MeProvider.jsx';
+import { ShareButton } from '../share/ShareButton.jsx';
 
 /** "Saturday, 6:00 PM": sessions repeat weekly, so they are named by weekday and time, never by date. */
 const WEEKLY = { dateStyle: undefined, timeStyle: undefined, weekday: 'long', hour: 'numeric', minute: '2-digit' };
@@ -67,7 +70,7 @@ function VisitorStage({ session, reload }) {
   async function submit(event) {
     event.preventDefault();
     const body = reason.trim() ? { reason: reason.trim() } : {};
-    if (await mutation.run('guest', (api) => api.post(`/api/v1/sessions/${session.id}/guests`, body))) reload();
+    await mutation.run('guest', (api) => api.post(`/api/v1/sessions/${session.id}/guests`, body), { then: reload });
   }
   return (
     <div className={styles.stage}>
@@ -98,7 +101,7 @@ function StudentStage({ session, reload }) {
   const mine = queue?.mine;
   const left = useCountdown(mine?.status === 'invited' ? mine.inviteExpiresAt : null);
   // Refresh after failures too: most conflicts mean the line moved in the meantime.
-  const act = (key, fn) => mutation.run(key, fn).then(reload);
+  const act = (key, fn) => mutation.run(key, fn, { then: reload }).then((ok) => ok || reload());
   const base = `/api/v1/sessions/${session.id}`;
 
   if (session.status !== 'live') {
@@ -112,12 +115,8 @@ function StudentStage({ session, reload }) {
         {mutation.error && <Alert tone="danger">{errorMessage(t, mutation.error)}</Alert>}
         <Button
           loading={mutation.busy === 'join'}
-          onClick={async () => {
-            // Joining the session also enters its audio room: one step for students.
-            // Once joined, the page enters the session's audio room by itself.
-            await mutation.run('join', (api) => api.post(`${base}/join`, {}));
-            reload();
-          }}
+          // Joining also enters the audio room; the button stays busy until the session room is on screen.
+          onClick={() => mutation.run('join', (api) => api.post(`${base}/join`, {}), { then: reload })}
         >
           {t('sessions.join')}
         </Button>
@@ -291,32 +290,38 @@ function RecordForm({ session, current, onDone }) {
   );
 }
 
+/** The Sheikh ends the live session (top of the page, always in reach), after a clear question. */
 function EndSession({ sessionId, onEnded }) {
   const { t } = useI18n();
   const mutation = useMutation();
-  const [confirming, setConfirming] = useState(false);
-  if (!confirming) {
-    return (
-      <span>
-        <Button variant="quiet" size="sm" onClick={() => setConfirming(true)}>
-          {t('sessions.end')}
-        </Button>
-      </span>
-    );
-  }
+  const [open, setOpen] = useState(false);
   return (
-    <div className={styles.confirm} role="group" aria-label={t('sessions.end')}>
-      <p>{t('sessions.endWarning')}</p>
-      {mutation.error && <Alert tone="danger">{errorMessage(t, mutation.error)}</Alert>}
-      <span className={styles.actions}>
-        <Button variant="danger" size="sm" loading={mutation.busy === 'close'} onClick={() => mutation.run('close', (api) => api.post(`/api/v1/sessions/${sessionId}/close`, {})).then((r) => r && onEnded())}>
-          {t('sessions.confirmEnd')}
-        </Button>
-        <Button variant="quiet" size="sm" onClick={() => setConfirming(false)}>
-          {t('sessions.keepGoing')}
-        </Button>
-      </span>
-    </div>
+    <>
+      <Button variant="danger" size="sm" onClick={() => setOpen(true)}>
+        {t('sessions.end')}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        title={t('sessions.endTitle')}
+        body={t('sessions.endWarning')}
+        confirmLabel={t('sessions.confirmEnd')}
+        cancelLabel={t('sessions.keepGoing')}
+        busy={mutation.busy === 'close'}
+        error={mutation.error ? errorMessage(t, mutation.error) : null}
+        onCancel={() => {
+          mutation.clearError();
+          setOpen(false);
+        }}
+        onConfirm={() =>
+          mutation.run('close', (api) => api.post(`/api/v1/sessions/${sessionId}/close`, {}), {
+            then: async () => {
+              await onEnded();
+              setOpen(false);
+            },
+          })
+        }
+      />
+    </>
   );
 }
 
@@ -326,7 +331,7 @@ function QueuePanel({ session, reload }) {
   const queue = session.queue;
   const current = queue?.current;
   const left = useCountdown(current?.status === 'invited' ? current.inviteExpiresAt : null);
-  const act = (key, fn) => mutation.run(key, fn).then(reload);
+  const act = (key, fn) => mutation.run(key, fn, { then: reload }).then((ok) => ok || reload());
   const base = `/api/v1/sessions/${session.id}`;
   const waiting = queue?.line.filter((entry) => entry.status === 'waiting') ?? [];
 
@@ -382,7 +387,6 @@ function QueuePanel({ session, reload }) {
         </ol>
       )}
       {waiting.length === 0 && !current && <EmptyState title={t('sessions.queueEmpty')} />}
-      <EndSession sessionId={session.id} onEnded={reload} />
     </section>
   );
 }
@@ -487,7 +491,7 @@ function GuestsPanel({ session }) {
 function StaffStage({ session, reload }) {
   const { t } = useI18n();
   const mutation = useMutation();
-  const act = (key, fn) => mutation.run(key, fn).then(reload);
+  const act = (key, fn) => mutation.run(key, fn, { then: reload }).then((ok) => ok || reload());
   const base = `/api/v1/sessions/${session.id}`;
 
   if (session.status === 'scheduled') {
@@ -533,14 +537,172 @@ function StaffStage({ session, reload }) {
   );
 }
 
+// ---- Peer revision inside a live session (LRN-7) -------------------------------------------
+/**
+ * Students see who else is in the session and invite one of them to revise
+ * together; an accepted revision moves both into their own private room.
+ */
+function RevisionPanel({ session, revisions }) {
+  const { t } = useI18n();
+  const peers = useApiQuery(`/api/v1/sessions/${session.id}/peers`);
+  useLiveTopic(`session:${session.id}`, peers.reload, { fallbackMs: 30_000 });
+  const mutation = useMutation();
+  const mine = (Array.isArray(revisions.data) ? revisions.data : []).filter((r) => r.circle?.id === session.circleId);
+  const incoming = mine.filter((r) => r.incoming && r.status === 'pending');
+  const outgoing = mine.filter((r) => !r.incoming && r.status === 'pending');
+  const busyWith = new Set(mine.map((r) => (r.incoming ? r.requester.id : r.invitee.id)));
+  const act = (key, fn) => mutation.run(key, fn, { then: revisions.reload }).then((ok) => ok || revisions.reload());
+
+  if (peers.status === 'loading') return null;
+  const data = { canInvite: Boolean(peers.data?.canInvite), peers: Array.isArray(peers.data?.peers) ? peers.data.peers : [] };
+  return (
+    <section className={styles.panel} aria-labelledby="revise-title">
+      <div className={styles.panelHead}>
+        <h2 id="revise-title" className={styles.panelTitle}>
+          {t('sessions.revise.title')}
+        </h2>
+        <span className={styles.muted}>{t('sessions.revise.present', { count: data.peers.length })}</span>
+      </div>
+      <p className={styles.muted}>{t('sessions.revise.help')}</p>
+      {mutation.error && <Alert tone="danger">{errorMessage(t, mutation.error)}</Alert>}
+      {incoming.map((r) => (
+        <div key={r.id} className={styles.invite} role="alert">
+          <p>
+            <strong>{r.requester.name}</strong> {t('sessions.revise.invitesYou')}
+          </p>
+          <span className={styles.actions}>
+            <Button size="sm" loading={mutation.busy === `${r.id}:accept`} onClick={() => act(`${r.id}:accept`, (api) => api.post(`/api/v1/revisions/${r.id}/accept`, {}))}>
+              {t('sessions.revise.accept')}
+            </Button>
+            <Button size="sm" variant="secondary" loading={mutation.busy === `${r.id}:decline`} onClick={() => act(`${r.id}:decline`, (api) => api.post(`/api/v1/revisions/${r.id}/decline`, {}))}>
+              {t('sessions.revise.decline')}
+            </Button>
+          </span>
+        </div>
+      ))}
+      {outgoing.map((r) => (
+        <div key={r.id} className={styles.invite}>
+          <p className={styles.muted}>{t('sessions.revise.waitingFor', { name: r.invitee.name })}</p>
+          <Button size="sm" variant="quiet" loading={mutation.busy === `${r.id}:cancel`} onClick={() => act(`${r.id}:cancel`, (api) => api.post(`/api/v1/revisions/${r.id}/cancel`, {}))}>
+            {t('sessions.revise.cancel')}
+          </Button>
+        </div>
+      ))}
+      {!data.canInvite && <p className={styles.muted}>{t('sessions.revise.notAllowed')}</p>}
+      {data.peers.length === 0 ? (
+        <EmptyState title={t('sessions.revise.nobody')} body={t('sessions.revise.nobodyBody')} />
+      ) : (
+        <ul className={styles.rows}>
+          {data.peers.map((peer) => (
+            <li key={peer.userId} className={styles.row}>
+              <span className={styles.person}>
+                <span className={styles.avatar} aria-hidden="true">
+                  {peer.name?.trim().charAt(0) || '؟'}
+                </span>
+                <span>
+                  {peer.name}
+                  {peer.kind === 'guest' && <span className={styles.muted}> · {t('sessions.guest')}</span>}
+                </span>
+              </span>
+              {data.canInvite && peer.canRevise && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busyWith.has(peer.userId)}
+                  loading={mutation.busy === `invite:${peer.userId}`}
+                  onClick={() => act(`invite:${peer.userId}`, (api) => api.post(`/api/v1/circles/${session.circleId}/revisions`, { inviteeId: peer.userId }))}
+                >
+                  {busyWith.has(peer.userId) ? t('sessions.revise.invited') : t('sessions.revise.invite')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ---- Which voice room this person is in --------------------------------------------------------
+/**
+ * One room at a time, so a microphone never carries a private conversation
+ * into the group: the private recitation room while it is this person's turn
+ * (or, for the Sheikh, while anyone's turn is on), an accepted peer revision,
+ * otherwise the session's group room.
+ */
+function SessionVoice({ session, revision, onRevisionDone }) {
+  const { t } = useI18n();
+  const staff = session.role === 'staff';
+  const current = session.queue?.current;
+  const mine = session.queue?.mine;
+  const reciter = current?.status === 'in_progress' ? { userId: current.studentId, name: current.studentName } : null;
+  const done = useMutation();
+
+  if (current && (staff || (mine && mine.requestId === current.requestId))) {
+    return (
+      <VoicePanel
+        key={`recitation-${current.requestId}`}
+        tokenPath={`/api/v1/sessions/${session.id}/voice/recitation-token`}
+        title={staff ? t('sessions.privateRoom.titleStaff', { name: current.studentName }) : t('sessions.privateRoom.title')}
+        help={staff ? t('sessions.privateRoom.helpStaff', { name: current.studentName }) : t('sessions.privateRoom.help')}
+        variant="private"
+        autoJoin
+        micOnJoin
+      />
+    );
+  }
+  if (revision && !staff) {
+    const other = revision.incoming ? revision.requester.name : revision.invitee.name;
+    return (
+      <VoicePanel
+        key={`revision-${revision.id}`}
+        tokenPath={`/api/v1/revisions/${revision.id}/voice/token`}
+        title={t('sessions.revise.roomTitle', { name: other })}
+        help={t('sessions.revise.roomHelp')}
+        variant="private"
+        autoJoin
+        micOnJoin
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={done.busy === 'complete'}
+            onClick={() => done.run('complete', (api) => api.post(`/api/v1/revisions/${revision.id}/complete`, {}), { then: onRevisionDone })}
+          >
+            {t('sessions.revise.finish')}
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <>
+      {current && !staff && <Alert tone="info">{t('sessions.privateRoom.othersNote', { name: current.studentName })}</Alert>}
+      <VoicePanel
+        key="group"
+        tokenPath={`/api/v1/sessions/${session.id}/voice/token`}
+        sessionId={session.id}
+        staff={staff}
+        autoJoin
+        micOnJoin={staff}
+        reciter={reciter}
+      />
+    </>
+  );
+}
+
 const STAGES = { staff: StaffStage, visitor: VisitorStage, member: StudentStage, guest: StudentStage };
 
 /** One learning session: the live room for students and guests, the control room for the Sheikh. */
 export function SessionPage() {
   const { t, formatters } = useI18n();
   const { sessionId } = useParams();
+  const { me } = useMe();
   const query = useApiQuery(`/api/v1/sessions/${sessionId}`);
   useLiveTopic(`session:${sessionId}`, query.reload);
+  const isStudent = query.data && query.data.role !== 'staff' && query.data.role !== 'visitor';
+  const revisions = useApiQuery('/api/v1/me/revisions', { enabled: Boolean(isStudent) });
+  useLiveTopic(isStudent && me ? `user:${me.id}` : null, revisions.reload, { fallbackMs: 30_000 });
 
   if (query.status === 'loading') return <SessionSkeleton />;
   if (query.status === 'error' && query.error?.status === 404) return <NotFoundPage />;
@@ -555,36 +717,32 @@ export function SessionPage() {
   const session = query.data;
   const Stage = STAGES[session.role] ?? StudentStage;
   const staff = session.role === 'staff';
+  const live = session.status === 'live';
   // Audio is for people in the session: staff, and students or guests who joined.
-  const inVoice = session.status === 'live' && (staff || Boolean(session.myAttendance));
-  const current = session.queue?.current;
-  const reciter = current?.status === 'in_progress' ? { userId: current.studentId, name: current.studentName } : null;
+  const inVoice = live && (staff || Boolean(session.myAttendance));
+  const revision = (Array.isArray(revisions.data) ? revisions.data : []).find((r) => r.circle?.id === session.circleId && r.status === 'accepted') ?? null;
   return (
     <div className={styles.page}>
       <p className={styles.breadcrumb}>
         <Link to={`/circles/${session.circleId}`}>{session.circleName}</Link>
       </p>
       <header className={styles.header}>
-        <h1 className={styles.title}>{session.title ?? t('sessions.sessionTitle')}</h1>
-        <p className={styles.actions}>
-          <StatusBadge status={session.status} />
-          <span className={styles.muted}>{formatters.dateTime(session.startsAt, WEEKLY)}</span>
-          {session.role === 'guest' && <span className={styles.muted}>· {t('sessions.youAreGuest')}</span>}
-        </p>
+        <div className={styles.headerMain}>
+          <h1 className={styles.title}>{session.title ?? t('sessions.sessionTitle')}</h1>
+          <p className={styles.actions}>
+            <StatusBadge status={session.status} />
+            <span className={styles.muted}>{formatters.dateTime(session.startsAt, WEEKLY)}</span>
+            {session.role === 'guest' && <span className={styles.muted}>· {t('sessions.youAreGuest')}</span>}
+          </p>
+        </div>
+        <div className={styles.headerActions}>
+          <ShareButton path={`/sessions/${session.id}`} title={session.circleName} text={t('share.sessionText', { circle: session.circleName })} />
+          {staff && live && <EndSession sessionId={session.id} onEnded={query.reload} />}
+        </div>
       </header>
-      {inVoice && (
-        <VoicePanel
-          tokenPath={`/api/v1/sessions/${session.id}/voice/token`}
-          sessionId={session.id}
-          staff={staff}
-          // Everyone in a live session is in its audio room; the Sheikh speaks from the start.
-          autoJoin
-          micOnJoin={staff}
-          reciting={session.queue?.mine?.status === 'in_progress'}
-          reciter={reciter}
-        />
-      )}
+      {inVoice && <SessionVoice session={session} revision={revision} onRevisionDone={revisions.reload} />}
       <Stage session={session} reload={query.reload} />
+      {inVoice && !staff && session.myAttendance && <RevisionPanel session={session} revisions={revisions} />}
     </div>
   );
 }

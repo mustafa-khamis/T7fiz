@@ -59,10 +59,7 @@ export function MyCircles() {
   const memberships = useApiQuery('/api/v1/me/memberships');
   const teaching = useApiQuery('/api/v1/me/teaching');
   const invitations = useApiQuery('/api/v1/me/invitations');
-  const refresh = () => {
-    invitations.reload();
-    memberships.reload();
-  };
+  const refresh = () => Promise.all([invitations.reload(), memberships.reload()]);
 
   return (
     <section className={styles.panel} aria-labelledby="circles-heading">

@@ -36,7 +36,7 @@ export function validateDisplayName(value) {
  * Only same-origin paths are accepted as post-sign-in destinations, so a
  * crafted link cannot redirect users to another site.
  */
-export function safeNextPath(value, fallback = '/account') {
+export function safeNextPath(value, fallback = '/my-circles') {
   if (typeof value !== 'string') return fallback;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
   return value;

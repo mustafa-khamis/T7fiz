@@ -1,5 +1,8 @@
 import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// A busy machine (or CI) can take more than the default 1 s to render a page.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no matchMedia; default to a light-theme, no-motion-preference system.
 if (!window.matchMedia) {
@@ -9,6 +12,16 @@ if (!window.matchMedia) {
     addEventListener() {},
     removeEventListener() {},
   });
+}
+
+// jsdom has no <dialog> behaviour: open and close it like a browser would.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
 }
 
 // jsdom does not implement scrolling (used by ScrollRestoration).

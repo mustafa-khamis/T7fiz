@@ -35,7 +35,7 @@ export function HomePage() {
           </h1>
           <p className={styles.lead}>{t('home.hero.lead')}</p>
           <div className={styles.heroActions}>
-            <Button to={signedIn ? '/account' : '/sign-up'}>{t('home.hero.primaryCta')}</Button>
+            <Button to={signedIn ? '/my-circles' : '/sign-up'}>{t('home.hero.primaryCta')}</Button>
             <Button variant="secondary" href="#how">
               {t('home.hero.secondaryCta')}
             </Button>

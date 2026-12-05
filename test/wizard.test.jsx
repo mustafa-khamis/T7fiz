@@ -92,8 +92,10 @@ describe('circle timetable', () => {
     expect(within(sessions).getAllByText(/6:00 م · ساعة/).length).toBe(2);
     expect(within(sessions).queryByText(/نوفمبر|2026/)).toBeNull();
 
-    const timetable = screen.getByLabelText('المواعيد الأسبوعية');
-    const save = within(timetable).getByRole('button', { name: 'حفظ الجدول' });
+    // The timetable is its own part of the circle.
+    await user.click(screen.getByRole('link', { name: 'الجدول' }));
+    const timetable = await screen.findByLabelText('المواعيد الأسبوعية');
+    const save = await within(timetable).findByRole('button', { name: 'حفظ الجدول' });
     expect(save.disabled).toBe(true);
     await user.click(within(timetable).getByRole('switch', { name: /الاثنين/ }));
     expect(save.disabled).toBe(false);

@@ -8,6 +8,7 @@ import { EmptyState, LoadError } from '../../components/ui/Status.jsx';
 import { CircleCard } from './CircleCard.jsx';
 import styles from './Circles.module.css';
 import { GridSkeleton } from './DiscoverSkeletons.jsx';
+import { CreateCircleAction } from './CreateCircleAction.jsx';
 
 const PAGE_SIZE = 18;
 const LANGUAGES = ['ar', 'en', 'fr', 'ur', 'id', 'tr', 'ms', 'so'];
@@ -59,9 +60,12 @@ export function DiscoverPage() {
   const totalPages = result.data ? Math.max(1, Math.ceil(result.data.total / PAGE_SIZE)) : 1;
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>{t('circles.discoverTitle')}</h1>
-        <p className={styles.muted}>{t('circles.discoverSubtitle')}</p>
+      <header className={styles.circleHeader}>
+        <div className={styles.headerMain}>
+          <h1 className={styles.title}>{t('circles.discoverTitle')}</h1>
+          <p className={styles.muted}>{t('circles.discoverSubtitle')}</p>
+        </div>
+        <CreateCircleAction />
       </header>
 
       <div className={styles.filters} role="search">

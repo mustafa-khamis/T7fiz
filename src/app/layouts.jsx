@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/I18nProvider.jsx';
 import { SiteHeader } from '../components/layout/SiteHeader.jsx';
 import { SiteFooter } from '../components/layout/SiteFooter.jsx';
 import { PushCenter } from '../features/push/PushCenter.jsx';
+import { BottomNav } from '../components/layout/BottomNav.jsx';
 import styles from './layouts.module.css';
 
 function SkipLink() {
@@ -25,6 +26,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      <BottomNav />
       <ScrollRestoration />
     </>
   );

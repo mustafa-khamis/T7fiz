@@ -131,18 +131,21 @@ function CircleWizard({ mode, main, institution }) {
       ...(values.requirements.trim() ? { requirements: values.requirements.trim() } : {}),
     };
     if (mode === 'main') {
-      const created = await mutation.run('create', (api) =>
-        api.post('/api/v1/main-circles', {
-          name: values.name.trim(),
-          ...(values.description.trim() ? { description: values.description.trim() } : {}),
-          ...(institution ? { institutionId: institution.id, gender: values.gender } : {}),
-          firstCircle: circle,
-        }),
+      await mutation.run(
+        'create',
+        (api) =>
+          api.post('/api/v1/main-circles', {
+            name: values.name.trim(),
+            ...(values.description.trim() ? { description: values.description.trim() } : {}),
+            ...(institution ? { institutionId: institution.id, gender: values.gender } : {}),
+            firstCircle: circle,
+          }),
+        { then: (created) => navigate(`/main-circles/${created.id}`, { replace: true, state: { created: true } }) },
       );
-      if (created) navigate(`/main-circles/${created.id}`, { replace: true, state: { created: true } });
     } else {
-      const created = await mutation.run('create', (api) => api.post(`/api/v1/main-circles/${main.id}/circles`, { name: values.name.trim(), ...circle }));
-      if (created) navigate(`/circles/${created.id}`, { replace: true });
+      await mutation.run('create', (api) => api.post(`/api/v1/main-circles/${main.id}/circles`, { name: values.name.trim(), ...circle }), {
+        then: (created) => navigate(`/circles/${created.id}`, { replace: true }),
+      });
     }
   }
 

@@ -235,3 +235,10 @@
   font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--color-bg);
 }
+
+/* Phones use the bottom bar for notifications. */
+@media (max-width: 47.99rem) {
+  .bell {
+    display: none;
+  }
+}

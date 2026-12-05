@@ -69,7 +69,7 @@ function setup({ session, floor = { speakers: [], hands: [] }, canPublish = fals
     return fallback(path);
   });
   api.post.mockImplementation(async (path, body) => {
-    if (path.endsWith('/voice/token')) return { ...GRANT, canPublish };
+    if (/\/voice\/(recitation-)?token$/.test(path)) return { ...GRANT, canPublish };
     if (path.endsWith('/voice/hand')) {
       currentFloor = { ...currentFloor, hands: body.raised ? [identity] : [] };
       return { raised: body.raised };
@@ -128,7 +128,7 @@ describe('session audio', () => {
     expect(api.post).toHaveBeenCalledWith(`/api/v1/sessions/${SESSION}/voice/speakers`, { userId: STUDENT, allow: true });
   });
 
-  it('puts the Sheikh in the room with the microphone open, and opens a reciting student’s microphone by itself', async () => {
+  it('moves the Sheikh into the private recitation room with that student, microphone open', async () => {
     const reciting = { requestId: 'r1', studentId: STUDENT, studentName: 'مريم', status: 'in_progress', inviteExpiresAt: null };
     setup({ session: { ...base, role: 'staff', myAttendance: null, queue: { waitingCount: 0, current: reciting, mine: null, line: [] } }, canPublish: true });
     await screen.findByText('متصل');
@@ -137,7 +137,8 @@ describe('session audio', () => {
       rooms[0].remoteParticipants.set(STUDENT, { identity: STUDENT, name: 'مريم', metadata: '{"role":"student"}', permissions: { canPublish: true }, isMicrophoneEnabled: true, isSpeaking: true });
       rooms[0].emit('ParticipantConnected');
     });
-    expect(await screen.findByText('يُسمِّع الآن')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'غرفة التسميع مع مريم' })).toBeTruthy();
+    expect(screen.getByText(/لا يسمعكما باقي الطلاب/)).toBeTruthy();
   });
 
   it('opens the microphone when the student’s recitation starts', async () => {

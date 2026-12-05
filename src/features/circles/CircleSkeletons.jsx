@@ -9,7 +9,12 @@ export function CircleSkeleton() {
       <Lines size="small" widths={['12rem']} />
       <span className={styles.header}>
         <Lines size="h1" widths={['60%']} />
-        <Lines widths={['100%', '75%']} />
+        <Lines size="small" widths={['8rem']} />
+      </span>
+      <span className={styles.subnav}>
+        {Array.from({ length: 4 }, (_, index) => (
+          <Bone key={index} width="5.5rem" height="2.25rem" radius="pill" />
+        ))}
       </span>
       <span className={styles.joinBox}>
         <Lines size="small" widths={['40%']} />
@@ -24,6 +29,19 @@ export function CircleSkeleton() {
           ))}
         </span>
       </span>
+    </SkeletonRegion>
+  );
+}
+
+/** One part of a circle (sessions, chat, members…) while its code loads. */
+export function PanelSkeleton() {
+  const { t } = useI18n();
+  return (
+    <SkeletonRegion className={styles.panel} label={t('circles.loadingCircle')}>
+      <Lines size="h3" widths={['9rem']} />
+      {Array.from({ length: 3 }, (_, index) => (
+        <Bone key={index} height="3.5rem" radius="md" />
+      ))}
     </SkeletonRegion>
   );
 }

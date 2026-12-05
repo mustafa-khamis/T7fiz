@@ -37,14 +37,15 @@ export function Brand() {
 function PrimaryNav({ isStaffAdmin }) {
   const { t } = useI18n();
   const links = [
-    { to: '/circles', label: t('common.nav.circles') },
+    { to: '/my-circles', label: t('common.nav.myCircles') },
+    { to: '/circles', label: t('common.nav.circles'), end: true },
     { to: '/manage', label: t('common.nav.manage') },
     ...(isStaffAdmin ? [{ to: '/admin', label: t('common.nav.admin') }] : []),
   ];
   return (
     <nav aria-label={t('common.nav.label')} className={styles.wideNav}>
       {links.map((link) => (
-        <NavLink key={link.to} to={link.to} className={styles.navLink}>
+        <NavLink key={link.to} to={link.to} end={link.end} className={styles.navLink}>
           {link.label}
         </NavLink>
       ))}
@@ -116,6 +117,7 @@ function SignedInNav({ isStaffAdmin }) {
   }, [open]);
 
   const links = [
+    { to: '/my-circles', label: t('common.nav.myCircles') },
     { to: '/circles', label: t('common.nav.circles') },
     { to: '/manage', label: t('common.nav.manage') },
     ...(isStaffAdmin ? [{ to: '/admin', label: t('common.nav.admin') }] : []),

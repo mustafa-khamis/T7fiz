@@ -147,15 +147,21 @@ describe('circle page — learning', () => {
       '/api/v1/me/revisions': [],
     });
     renderApp(`/circles/${CIRCLE}`, { authClient: signedIn(), api });
-    expect(await screen.findByRole('link', { name: 'دخول' })).toHaveProperty('pathname', `/sessions/${SESSION}`);
+    expect((await screen.findAllByRole('link', { name: 'دخول' }))[0]).toHaveProperty('pathname', `/sessions/${SESSION}`);
+    // Each part of the circle is its own page, one tap away in the sub-page bar.
+    const sections = screen.getByRole('navigation', { name: 'أقسام الحلقة' });
+    expect(within(sections).queryByRole('link', { name: 'الطلاب' })).toBeNull();
+    await user.click(within(sections).getByRole('link', { name: 'تقدّمي' }));
     expect(await screen.findByText('120')).toBeTruthy();
     expect(await screen.findByText(/الملك 1–10/)).toBeTruthy();
+    await user.click(within(sections).getByRole('link', { name: 'المحادثة' }));
     expect(await screen.findByText('السلام عليكم')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /الإعلانات/ }).textContent).toContain('2');
 
     await user.type(screen.getByLabelText('الرسالة'), 'وعليكم السلام{Enter}');
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/api/v1/circles/${CIRCLE}/messages`, { channel: 'discussion', body: 'وعليكم السلام' }));
 
+    await user.click(within(sections).getByRole('link', { name: 'المراجعة' }));
     const classmate = await screen.findByLabelText('الزميل');
     expect(within(classmate).queryByText('فاطمة')).toBeNull();
     await user.selectOptions(classmate, 'x2');
@@ -163,3 +169,43 @@ describe('circle page — learning', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/api/v1/circles/${CIRCLE}/revisions`, { inviteeId: 'x2' }));
   });
 });
+
+describe('session room — what is new for students and the Sheikh', () => {
+  it('lets a student invite a classmate who is present to revise, and accept an invitation', async () => {
+    const user = userEvent.setup();
+    const session = { ...base, role: 'member', myAttendance: 'present', queue: { waitingCount: 0, current: null, mine: null, line: [] } };
+    const invitation = { id: 'v1', circle: { id: CIRCLE, name: 'حلقة الفجر' }, requester: { id: 'u3', name: 'سعاد' }, invitee: { id: TEST_ME.id, name: TEST_ME.displayName }, status: 'pending', incoming: true };
+    const api = apiWith({
+      [`/api/v1/sessions/${SESSION}`]: session,
+      [`/api/v1/sessions/${SESSION}/peers`]: { canInvite: true, circleId: CIRCLE, peers: [{ userId: 'u2', name: 'مريم', kind: 'member', canRevise: true }] },
+      '/api/v1/me/revisions': [invitation],
+    });
+    renderApp(`/sessions/${SESSION}`, { authClient: signedIn(), api });
+    const panel = (await screen.findByRole('heading', { name: 'المراجعة مع زميل' })).closest('section');
+    await user.click(within(panel).getByRole('button', { name: 'ادعُ للمراجعة' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/api/v1/circles/${CIRCLE}/revisions`, { inviteeId: 'u2' }));
+    expect(within(panel).getByText(/يدعوك للمراجعة معًا/)).toBeTruthy();
+    await user.click(within(panel).getByRole('button', { name: 'قبول' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/v1/revisions/v1/accept', {}));
+  });
+
+  it('tells other students the Sheikh is in the private recitation room', async () => {
+    const current = { requestId: 'r9', studentId: 'u7', studentName: 'هند', status: 'in_progress', inviteExpiresAt: null };
+    const session = { ...base, role: 'member', myAttendance: 'present', queue: { waitingCount: 0, current, mine: null, line: [] } };
+    renderApp(`/sessions/${SESSION}`, { authClient: signedIn(), api: apiWith({ [`/api/v1/sessions/${SESSION}`]: session }) });
+    expect(await screen.findByText(/الشيخ الآن في غرفة التسميع الخاصة مع هند/)).toBeTruthy();
+  });
+
+  it('puts "end session" at the top for the Sheikh and asks before ending', async () => {
+    const user = userEvent.setup();
+    const session = { ...base, role: 'staff', myAttendance: null, queue: { waitingCount: 0, current: null, mine: null, line: [] } };
+    const api = apiWith({ [`/api/v1/sessions/${SESSION}`]: session, [`/api/v1/sessions/${SESSION}/attendance`]: [], [`/api/v1/sessions/${SESSION}/guests`]: [] });
+    renderApp(`/sessions/${SESSION}`, { authClient: signedIn(), api });
+    const header = (await screen.findByRole('heading', { level: 1 })).closest('header');
+    await user.click(within(header).getByRole('button', { name: 'إنهاء الجلسة' }));
+    const dialog = await screen.findByRole('dialog', { name: 'إنهاء الجلسة للجميع؟' });
+    await user.click(within(dialog).getByRole('button', { name: 'نعم، أنهِ الجلسة' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/api/v1/sessions/${SESSION}/close`, {}));
+  });
+});
+

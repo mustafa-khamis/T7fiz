@@ -277,9 +277,9 @@ describe('protected routes', () => {
 
   it('only accept same-origin paths as post-sign-in destinations', () => {
     expect(safeNextPath('/account')).toBe('/account');
-    expect(safeNextPath('//evil.example')).toBe('/account');
-    expect(safeNextPath('https://evil.example')).toBe('/account');
-    expect(safeNextPath('/\\evil.example')).toBe('/account');
+    expect(safeNextPath('//evil.example')).toBe('/my-circles');
+    expect(safeNextPath('https://evil.example')).toBe('/my-circles');
+    expect(safeNextPath('/\\evil.example')).toBe('/my-circles');
   });
 });
 
@@ -604,7 +604,7 @@ describe('account circles', () => {
       }
       return undefined;
     });
-    renderApp('/account', { authClient: signedIn(), api });
+    renderApp('/my-circles', { authClient: signedIn(), api });
     expect(await screen.findByText('دعوة للانضمام إلى «حلقة الضحى»')).toBeTruthy();
     expect(screen.getByText('لم تنضم إلى أي حلقة بعد')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'قبول' }));

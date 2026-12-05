@@ -16,7 +16,7 @@ import { AccountSkeleton } from '../features/account/AccountSkeleton.jsx';
 import { PageSkeleton } from '../components/ui/PageSkeleton.jsx';
 import { AdminSkeleton } from '../features/admin/AdminSkeletons.jsx';
 import { DiscoverSkeleton } from '../features/circles/DiscoverSkeletons.jsx';
-import { CircleSkeleton } from '../features/circles/CircleSkeletons.jsx';
+import { CircleSkeleton, PanelSkeleton } from '../features/circles/CircleSkeletons.jsx';
 import { ApplySkeleton } from '../features/applications/ApplySkeletons.jsx';
 import { ApplicationSkeleton } from '../features/applications/ApplicationSkeletons.jsx';
 import { FormPageSkeleton, ManageSkeleton } from '../features/manage/ManageSkeletons.jsx';
@@ -39,10 +39,21 @@ function lazyPage(load, name, Skeleton = PageSkeleton) {
   };
 }
 
+const MyCirclesPage = lazyPage(() => import('../features/account/MyCirclesPage.jsx'), 'MyCirclesPage', AccountSkeleton);
 const AccountPage = lazyPage(() => import('../features/account/AccountPage.jsx'), 'AccountPage', AccountSkeleton);
 const AdminPage = lazyPage(() => import('../features/admin/AdminPage.jsx'), 'AdminPage', AdminSkeleton);
 const DiscoverPage = lazyPage(() => import('../features/circles/DiscoverPage.jsx'), 'DiscoverPage', DiscoverSkeleton);
-const CirclePage = lazyPage(() => import('../features/circles/CirclePage.jsx'), 'CirclePage', CircleSkeleton);
+const circlePages = () => import('../features/circles/CirclePage.jsx');
+const CirclePage = lazyPage(circlePages, 'CirclePage', CircleSkeleton);
+const circleSection = (name) => lazyPage(circlePages, name, PanelSkeleton);
+const CircleOverview = circleSection('CircleOverview');
+const CircleSessions = circleSection('CircleSessions');
+const CircleChat = circleSection('CircleChat');
+const CircleProgress = circleSection('CircleProgress');
+const CircleRevision = circleSection('CircleRevision');
+const CircleMembers = circleSection('CircleMembers');
+const CircleSchedule = circleSection('CircleSchedule');
+const CircleSettings = circleSection('CircleSettings');
 const SessionPage = lazyPage(() => import('../features/sessions/SessionPage.jsx'), 'SessionPage', SessionSkeleton);
 const ApplyPage = lazyPage(() => import('../features/applications/ApplyPage.jsx'), 'ApplyPage', ApplySkeleton);
 const ApplicationPage = lazyPage(() => import('../features/applications/ApplicationPage.jsx'), 'ApplicationPage', ApplicationSkeleton);
@@ -65,10 +76,25 @@ export const routes = [
       {
         element: <RequireAuth />,
         children: [
+          { path: 'my-circles', element: <MyCirclesPage />, handle: { skeleton: AccountSkeleton } },
           { path: 'account', element: <AccountPage />, handle: { skeleton: AccountSkeleton } },
           { path: 'admin', element: <AdminPage />, handle: { skeleton: AdminSkeleton } },
           { path: 'circles', element: <DiscoverPage />, handle: { skeleton: DiscoverSkeleton } },
-          { path: 'circles/:circleId', element: <CirclePage />, handle: { skeleton: CircleSkeleton } },
+          {
+            path: 'circles/:circleId',
+            element: <CirclePage />,
+            handle: { skeleton: CircleSkeleton },
+            children: [
+              { index: true, element: <CircleOverview /> },
+              { path: 'sessions', element: <CircleSessions /> },
+              { path: 'chat', element: <CircleChat /> },
+              { path: 'progress', element: <CircleProgress /> },
+              { path: 'revision', element: <CircleRevision /> },
+              { path: 'members', element: <CircleMembers /> },
+              { path: 'schedule', element: <CircleSchedule /> },
+              { path: 'settings', element: <CircleSettings /> },
+            ],
+          },
           { path: 'notifications', element: <NotificationsPage />, handle: { skeleton: NotificationsSkeleton } },
           { path: 'sessions/:sessionId', element: <SessionPage />, handle: { skeleton: SessionSkeleton } },
           { path: 'manage', element: <ManageHub />, handle: { skeleton: ManageSkeleton } },

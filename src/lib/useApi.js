@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 
 /**
  * Loads `path` from the API for the signed-in user.
  * status: 'loading' | 'ready' | 'error'. `reload()` refetches while keeping the
- * current data visible (`refreshing`); `setData` applies a local update after a
- * mutation returned the new state.
+ * current data visible (`refreshing`) and resolves once the new answer is in, so
+ * a button can stay busy until the screen has really changed; `setData` applies
+ * a local update after a mutation returned the new state.
  *
  * Each result is tagged with the request it answers, so the loading state is
  * derived (no state reset inside the effect) and a late answer for an old
@@ -16,21 +17,37 @@ export function useApiQuery(path, { enabled = true } = {}) {
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState({ key: null, path: null, data: null, error: null });
   const key = enabled && path ? `${path}#${version}` : null;
+  // reload() promises waiting for an answer at least as new as their version.
+  const waiters = useRef([]);
+  const settle = useCallback((answered) => {
+    const ready = waiters.current.filter((w) => w.version <= answered);
+    waiters.current = waiters.current.filter((w) => w.version > answered);
+    for (const w of ready) w.resolve();
+  }, []);
 
   useEffect(() => {
     if (!key) return undefined;
     let active = true;
     const controller = new AbortController();
+    const answered = version;
     api.get(path, { signal: controller.signal }).then(
-      (data) => active && setResult({ key, path, data, error: null }),
-      (error) => active && error?.name !== 'AbortError' && setResult({ key, path, data: null, error }),
+      (data) => {
+        if (!active) return;
+        setResult({ key, path, data, error: null });
+        settle(answered);
+      },
+      (error) => {
+        if (!active || error?.name === 'AbortError') return;
+        setResult({ key, path, data: null, error });
+        settle(answered);
+      },
     );
     return () => {
       // A superseded request is cancelled on purpose; its rejection is expected and ignored.
       active = false;
       controller.abort();
     };
-  }, [api, path, key]);
+  }, [api, path, key, version, settle]);
 
   const current = result.key === key;
   const samePath = result.path === path && result.data !== null;
@@ -38,7 +55,22 @@ export function useApiQuery(path, { enabled = true } = {}) {
   if (current) status = result.error ? 'error' : 'ready';
   else status = samePath ? 'ready' : 'loading';
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(
+    () =>
+      new Promise((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        // Never keep a button busy for ever (offline, page left).
+        const timer = setTimeout(done, 15_000);
+        setVersion((value) => {
+          waiters.current.push({ version: value + 1, resolve: done });
+          return value + 1;
+        });
+      }),
+    [],
+  );
   const setData = useCallback(
     (update) => setResult((previous) => ({ ...previous, data: typeof update === 'function' ? update(previous.data) : update })),
     [],

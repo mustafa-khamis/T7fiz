@@ -61,7 +61,7 @@ function Tile({ person, handRaised, reciting }) {
   );
 }
 
-function ControlButton({ tone, pressed, onClick, disabled, icon, label }) {
+export function ControlButton({ tone, pressed, onClick, disabled, icon, label }) {
   return (
     <button type="button" className={styles.control} data-tone={tone} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       <span className={styles.controlIcon}>{icon}</span>
@@ -88,8 +88,11 @@ const LeaveIcon = () => (
  * micOnJoin      open the microphone on entering (the Sheikh teaches by voice)
  * reciting       this student is reciting now: their microphone opens by itself
  * reciter        { userId, name } of the student reciting now, highlighted for everyone
+ * help           the line under the title once connected (who hears you here)
+ * actions        extra controls next to "leave" (e.g. the Sheikh's "end session")
+ * variant        'private' for the recitation and revision rooms (distinct look)
  */
-export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, autoJoin = false, micOnJoin = false, reciting = false, reciter = null }) {
+export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, autoJoin = false, micOnJoin = false, reciting = false, reciter = null, help = null, actions = null, variant = 'group' }) {
   const { t } = useI18n();
   const { audioContainer, ...voice } = useVoiceRoom(tokenPath);
   const floorPath = sessionId ? `/api/v1/sessions/${sessionId}/voice/floor` : null;
@@ -133,7 +136,7 @@ export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, 
   const people = [...voice.participants].sort((a, b) => rank(a) - rank(b) || Number(b.speaking) - Number(a.speaking));
 
   return (
-    <section className={styles.room} aria-labelledby="voice-title" data-connected={connected}>
+    <section className={styles.room} aria-labelledby="voice-title" data-connected={connected} data-variant={variant}>
       <div className={styles.head}>
         <h2 id="voice-title" className={styles.title}>
           <HeadphonesIcon />
@@ -149,7 +152,7 @@ export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, 
         </span>
       </div>
 
-      {sessionId && connected && <p className={styles.roomHelp}>{staff ? t('voice.roomHelpStaff') : t('voice.roomHelp')}</p>}
+      {connected && (help || sessionId) && <p className={styles.roomHelp}>{help ?? (staff ? t('voice.roomHelpStaff') : t('voice.roomHelp'))}</p>}
       {errorText && <Alert tone="danger">{errorText}</Alert>}
       {mutation.error && <Alert tone="danger">{errorMessage(t, mutation.error)}</Alert>}
 
@@ -228,6 +231,7 @@ export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, 
               <ControlButton tone={handRaised ? 'hand' : 'off'} pressed={handRaised} disabled={mutation.busy === 'hand'} onClick={() => setHand(!handRaised)} icon={<HandIcon size={24} />} label={handRaised ? t('voice.lowerHand') : t('voice.raiseHand')} />
             )}
             <ControlButton tone="leave" onClick={voice.leave} icon={<LeaveIcon />} label={t('voice.leave')} />
+            {actions}
           </div>
         </>
       )}

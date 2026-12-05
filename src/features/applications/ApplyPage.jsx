@@ -31,14 +31,16 @@ export function ApplyPage() {
   );
 
   async function start() {
-    const created = await mutation.run('start', (api) =>
-      api.post('/api/v1/sheikh-applications', {
-        authorityType: institutionId ? 'institution' : 'platform',
-        ...(institutionId ? { institutionId } : {}),
-        fullName: me?.displayName?.length >= 2 ? me.displayName : '—',
-      }),
+    await mutation.run(
+      'start',
+      (api) =>
+        api.post('/api/v1/sheikh-applications', {
+          authorityType: institutionId ? 'institution' : 'platform',
+          ...(institutionId ? { institutionId } : {}),
+          fullName: me?.displayName?.length >= 2 ? me.displayName : '—',
+        }),
+      { then: (created) => navigate(`/apply/${created.id}`) },
     );
-    if (created) navigate(`/apply/${created.id}`);
   }
 
   return (

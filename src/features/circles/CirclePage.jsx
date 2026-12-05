@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { useI18n } from '../../i18n/I18nProvider.jsx';
 import { errorMessage } from '../../i18n/errors.js';
 import { useApiQuery } from '../../lib/useApi.js';
@@ -17,6 +17,7 @@ import { enrollmentChoices } from '../manage/enrollment.js';
 import { ChatPanel, ProgressPanel, RevisionPanel, SchedulePanel, SessionsPanel } from './CircleLearning.jsx';
 import styles from './Circles.module.css';
 import { CircleSkeleton } from './CircleSkeletons.jsx';
+import { ShareButton } from '../share/ShareButton.jsx';
 
 
 /** The visitor's or student's side: join, request, cancel, leave. */
@@ -28,8 +29,8 @@ function JoinBox({ circle, onChanged }) {
   useFocusWhen(errorRef, mutation.error);
   const membership = circle.myMembership;
 
-  const join = () => mutation.run('join', (api) => api.post(`/api/v1/circles/${circle.id}/join`)).then((result) => result && onChanged());
-  const act = (action) => mutation.run(action, (api) => api.post(`/api/v1/memberships/${membership.id}/${action}`, {})).then((result) => result && onChanged());
+  const join = () => mutation.run('join', (api) => api.post(`/api/v1/circles/${circle.id}/join`), { then: onChanged });
+  const act = (action) => mutation.run(action, (api) => api.post(`/api/v1/memberships/${membership.id}/${action}`, {}), { then: onChanged });
 
   let content;
   if (circle.isSheikh || circle.canManage) {
@@ -100,11 +101,8 @@ function MembersPanel({ circle, onChanged }) {
   const members = useApiQuery(`/api/v1/circles/${circle.id}/members?status=all`);
   const mutation = useMutation();
   const act = (membershipId, action) =>
-    mutation.run(`${membershipId}:${action}`, (api) => api.post(`/api/v1/memberships/${membershipId}/${action}`, {})).then((result) => {
-      if (result) {
-        members.reload();
-        onChanged();
-      }
+    mutation.run(`${membershipId}:${action}`, (api) => api.post(`/api/v1/memberships/${membershipId}/${action}`, {}), {
+      then: () => Promise.all([members.reload(), onChanged()]),
     });
 
   const pending = members.data?.filter((m) => m.status === 'pending') ?? [];
@@ -226,20 +224,14 @@ function ManagePanel({ circle, onChanged }) {
   });
 
   const submitAppoint = handleAppoint(async ({ email, role }) => {
-    const result = await appoint.run('appoint', (api) => api.post(`/api/v1/circles/${circle.id}/sheikhs`, { email: email.trim(), role }));
-    if (result) {
-      setAppointValue('email', '');
-      onChanged();
-    }
+    const result = await appoint.run('appoint', (api) => api.post(`/api/v1/circles/${circle.id}/sheikhs`, { email: email.trim(), role }), { then: onChanged });
+    if (result) setAppointValue('email', '');
   });
-  const end = (appointmentId) => appoint.run(appointmentId, (api) => api.delete(`/api/v1/circles/${circle.id}/sheikhs/${appointmentId}`)).then((r) => r && onChanged());
+  const end = (appointmentId) => appoint.run(appointmentId, (api) => api.delete(`/api/v1/circles/${circle.id}/sheikhs/${appointmentId}`), { then: onChanged });
   const submitSettings = handleSettings(async (v) => {
     setSaved(false);
-    const result = await settings.run('save', (api) => api.patch(`/api/v1/circles/${circle.id}`, { capacity: Number(v.capacity), enrollmentPolicy: v.enrollmentPolicy, status: v.status }));
-    if (result) {
-      setSaved(true);
-      onChanged();
-    }
+    const result = await settings.run('save', (api) => api.patch(`/api/v1/circles/${circle.id}`, { capacity: Number(v.capacity), enrollmentPolicy: v.enrollmentPolicy, status: v.status }), { then: onChanged });
+    if (result) setSaved(true);
   });
 
   // A circle already set to a choice no longer offered keeps showing it until changed.
@@ -318,8 +310,26 @@ function ManagePanel({ circle, onChanged }) {
   );
 }
 
+// ---- Layout: header + sub-pages --------------------------------------------------------------
+/** Sub-pages a person sees, by role: students learn, Sheikhs teach, managers also run the circle. */
+function sectionsFor(circle) {
+  const staff = circle.canManage || circle.isSheikh;
+  const member = circle.myMembership?.status === 'active';
+  return [
+    { to: '', key: 'overview', end: true },
+    { to: 'sessions', key: 'sessions' },
+    (member || staff) && { to: 'chat', key: 'chat' },
+    member && { to: 'progress', key: 'progress' },
+    member && { to: 'revision', key: 'revision' },
+    staff && { to: 'members', key: 'members' },
+    staff && { to: 'schedule', key: 'schedule' },
+    circle.canManage && { to: 'settings', key: 'settings' },
+  ].filter(Boolean);
+}
+
+/** A circle: its header and the sub-page bar; each part of the circle is its own page. */
 export function CirclePage() {
-  const { t, formatters } = useI18n();
+  const { t } = useI18n();
   const { circleId } = useParams();
   const query = useApiQuery(`/api/v1/circles/${circleId}`);
 
@@ -335,62 +345,194 @@ export function CirclePage() {
   }
 
   const circle = query.data;
-  const staff = circle.canManage || circle.isSheikh;
-  const member = circle.myMembership?.status === 'active';
+  const sections = sectionsFor(circle);
   return (
     <div className={`${styles.page} ${styles.narrow}`}>
       <p className={styles.breadcrumb}>
         <Link to="/circles">{t('circles.discoverTitle')}</Link> · {circle.institution?.name ?? circle.mainCircle.name}
       </p>
-      <header className={styles.header}>
-        <h1 className={styles.title}>{circle.name}</h1>
-        <p className={styles.actions}>
-          <EnrollmentLabel circle={circle} />
-          {circle.status !== 'active' && <StatusBadge status={circle.status} />}
-        </p>
-        {circle.description && <p>{circle.description}</p>}
+      <header className={styles.circleHeader}>
+        <div className={styles.headerMain}>
+          <h1 className={styles.title}>{circle.name}</h1>
+          <p className={styles.actions}>
+            <EnrollmentLabel circle={circle} />
+            {circle.status !== 'active' && <StatusBadge status={circle.status} />}
+            {(circle.isSheikh || circle.canManage) && <span className={styles.roleTag}>{circle.isSheikh ? t('circles.roleSheikh') : t('circles.roleManager')}</span>}
+          </p>
+        </div>
+        <ShareButton path={`/circles/${circle.id}`} title={circle.name} text={t('share.circleText', { circle: circle.name })} />
       </header>
-
-      <JoinBox circle={circle} onChanged={query.reload} />
-
-      <section className={styles.panel} aria-labelledby="details-title">
-        <h2 id="details-title" className={styles.panelTitle}>
-          {t('circles.details')}
-        </h2>
-        <dl className={styles.facts}>
-          <div>
-            <dt>{t('circles.teachers')}</dt>
-            <dd>{circle.sheikhs.length ? circle.sheikhs.map((s) => s.name).join('، ') : t('circles.noSheikhShort')}</dd>
-          </div>
-          <div>
-            <dt>{t('circles.mainCircle')}</dt>
-            <dd>{circle.mainCircle.name}</dd>
-          </div>
-          <div>
-            <dt>{t('circles.teachingLanguage')}</dt>
-            <dd>{t(`languageNames.${circle.teachingLanguage}`) === `languageNames.${circle.teachingLanguage}` ? circle.teachingLanguage : t(`languageNames.${circle.teachingLanguage}`)}</dd>
-          </div>
-          <div>
-            <dt>{t('circles.timeZone')}</dt>
-            <dd>{formatters.timeZoneName(circle.timeZone)}</dd>
-          </div>
-        </dl>
-        {circle.requirements && (
-          <>
-            <h3 className={styles.muted}>{t('circles.requirements')}</h3>
-            <p>{circle.requirements}</p>
-          </>
-        )}
-      </section>
-
-      <SessionsPanel circle={circle} staff={staff} />
-      {member && <ProgressPanel circle={circle} />}
-      {(member || staff) && <ChatPanel circle={circle} staff={staff} />}
-      {member && <RevisionPanel circle={circle} />}
-      {staff && <SchedulePanel circle={circle} />}
-      {staff && <MembersPanel circle={circle} onChanged={query.reload} />}
-      {circle.canManage && <ManagePanel key={circle.id} circle={circle} onChanged={query.reload} />}
-      {circle.canManage && <InvitePanel circle={circle} />}
+      <nav className={styles.subnav} aria-label={t('circles.sections.label')}>
+        {sections.map((section) => (
+          <NavLink key={section.key} to={section.to} end={section.end} className={({ isActive }) => `${styles.subnavLink} ${isActive ? styles.subnavActive : ''}`}>
+            {t(`circles.sections.${section.key}`)}
+          </NavLink>
+        ))}
+      </nav>
+      <Outlet context={{ circle, reload: query.reload }} />
     </div>
   );
+}
+
+const useCircle = () => useOutletContext();
+
+function Details({ circle }) {
+  const { t, formatters } = useI18n();
+  return (
+    <section className={styles.panel} aria-labelledby="details-title">
+      <h2 id="details-title" className={styles.panelTitle}>
+        {t('circles.details')}
+      </h2>
+      {circle.description && <p>{circle.description}</p>}
+      <dl className={styles.facts}>
+        <div>
+          <dt>{t('circles.teachers')}</dt>
+          <dd>{circle.sheikhs.length ? circle.sheikhs.map((s) => s.name).join('، ') : t('circles.noSheikhShort')}</dd>
+        </div>
+        <div>
+          <dt>{t('circles.mainCircle')}</dt>
+          <dd>{circle.mainCircle.name}</dd>
+        </div>
+        <div>
+          <dt>{t('circles.teachingLanguage')}</dt>
+          <dd>{t(`languageNames.${circle.teachingLanguage}`) === `languageNames.${circle.teachingLanguage}` ? circle.teachingLanguage : t(`languageNames.${circle.teachingLanguage}`)}</dd>
+        </div>
+        <div>
+          <dt>{t('circles.timeZone')}</dt>
+          <dd>{formatters.timeZoneName(circle.timeZone)}</dd>
+        </div>
+      </dl>
+      {circle.requirements && (
+        <>
+          <h3 className={styles.muted}>{t('circles.requirements')}</h3>
+          <p>{circle.requirements}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** For Sheikhs and managers: what needs attention, one tap from each task. */
+function StaffSummary({ circle }) {
+  const { t, formatters } = useI18n();
+  const members = useApiQuery(`/api/v1/circles/${circle.id}/members?status=all`);
+  const sessions = useApiQuery(`/api/v1/circles/${circle.id}/sessions`);
+  const list = Array.isArray(members.data) ? members.data : [];
+  const pending = list.filter((m) => m.status === 'pending').length;
+  const active = list.filter((m) => m.status === 'active').length;
+  const [now] = useState(() => Date.now());
+  const upcoming = (Array.isArray(sessions.data) ? sessions.data : []).filter((s) => s.status === 'live' || (s.status === 'scheduled' && new Date(s.endsAt).getTime() > now));
+  const live = upcoming.find((s) => s.status === 'live');
+  const next = live ?? upcoming.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+  return (
+    <section className={styles.summary} aria-label={t('circles.summary.label')}>
+      <div className={styles.summaryNext} data-live={Boolean(live)}>
+        <p className={styles.summaryLabel}>{live ? t('circles.summary.liveNow') : t('circles.summary.next')}</p>
+        {next ? (
+          <>
+            <p className={styles.summaryValue}>{formatters.dateTime(next.startsAt, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</p>
+            <Button to={`/sessions/${next.id}`} size="sm">
+              {live ? t('circles.summary.enter') : t('circles.summary.open')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className={styles.muted}>{t('circles.summary.noSession')}</p>
+            <Button to="schedule" size="sm" variant="secondary">
+              {t('circles.summary.setSchedule')}
+            </Button>
+          </>
+        )}
+      </div>
+      <Link to="members" className={styles.stat} data-attention={pending > 0}>
+        <span className={styles.statValue}>{formatters.integer(pending)}</span>
+        <span className={styles.statLabel}>{t('circles.summary.requests', { count: pending })}</span>
+      </Link>
+      <Link to="members" className={styles.stat}>
+        <span className={styles.statValue}>{formatters.integer(active)}</span>
+        <span className={styles.statLabel}>{t('circles.summary.students', { count: active })}</span>
+      </Link>
+      <Link to={circle.canManage ? 'settings' : 'schedule'} className={styles.stat}>
+        <span className={styles.statValue}>{formatters.integer(circle.seatsAvailable ?? 0)}</span>
+        <span className={styles.statLabel}>{t('circles.summary.seats', { count: circle.seatsAvailable ?? 0 })}</span>
+      </Link>
+    </section>
+  );
+}
+
+export function CircleOverview() {
+  const { circle, reload } = useCircle();
+  const staff = circle.canManage || circle.isSheikh;
+  if (staff) {
+    return (
+      <>
+        <StaffSummary circle={circle} />
+        <SessionsPanel circle={circle} staff />
+      </>
+    );
+  }
+  return (
+    <>
+      <JoinBox circle={circle} onChanged={reload} />
+      {circle.myMembership?.status === 'active' && <SessionsPanel circle={circle} staff={false} />}
+      <Details circle={circle} />
+    </>
+  );
+}
+
+export function CircleSessions() {
+  const { circle } = useCircle();
+  return <SessionsPanel circle={circle} staff={circle.canManage || circle.isSheikh} />;
+}
+
+export function CircleChat() {
+  const { circle } = useCircle();
+  const staff = circle.canManage || circle.isSheikh;
+  if (!staff && circle.myMembership?.status !== 'active') return <MembersOnly />;
+  return <ChatPanel circle={circle} staff={staff} />;
+}
+
+export function CircleProgress() {
+  const { circle } = useCircle();
+  if (circle.myMembership?.status !== 'active') return <MembersOnly />;
+  return <ProgressPanel circle={circle} />;
+}
+
+export function CircleRevision() {
+  const { circle } = useCircle();
+  if (circle.myMembership?.status !== 'active') return <MembersOnly />;
+  return <RevisionPanel circle={circle} />;
+}
+
+export function CircleMembers() {
+  const { circle, reload } = useCircle();
+  if (!circle.canManage && !circle.isSheikh) return <MembersOnly />;
+  return (
+    <>
+      <MembersPanel circle={circle} onChanged={reload} />
+      {circle.canManage && <InvitePanel circle={circle} />}
+    </>
+  );
+}
+
+export function CircleSchedule() {
+  const { circle } = useCircle();
+  if (!circle.canManage && !circle.isSheikh) return <MembersOnly />;
+  return <SchedulePanel circle={circle} />;
+}
+
+export function CircleSettings() {
+  const { circle, reload } = useCircle();
+  if (!circle.canManage) return <MembersOnly />;
+  return (
+    <>
+      <ManagePanel key={circle.id} circle={circle} onChanged={reload} />
+      <Details circle={circle} />
+    </>
+  );
+}
+
+function MembersOnly() {
+  const { t } = useI18n();
+  return <EmptyState title={t('circles.sections.unavailable')} body={t('circles.sections.unavailableBody')} />;
 }

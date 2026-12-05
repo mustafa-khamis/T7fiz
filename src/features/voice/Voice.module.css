@@ -401,3 +401,9 @@
     transition: none;
   }
 }
+
+/* Private rooms (recitation with the Sheikh, revision with a classmate): set apart. */
+.room[data-variant='private'] {
+  border-color: var(--color-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)), var(--color-surface) 60%);
+}
