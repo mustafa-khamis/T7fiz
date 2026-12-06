@@ -55,3 +55,14 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 4px;
 }
+
+/* Fades the scrolling edge so it is clear there is more to swipe to. */
+:where([dir='rtl']) .list {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+  mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+}
+
+:where([dir='ltr']) .list {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+  mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+}

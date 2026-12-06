@@ -548,6 +548,8 @@ const en = {
       titleStaff: 'Recitation with {name}',
       help: 'Only you and the Sheikh hear each other here. You go back to the group session when the recitation ends.',
       helpStaff: 'Only you and {name} are here; the other students cannot hear you. Record the recitation, then everyone is back in the group session.',
+      joinHelp: 'Enter the private recitation room so you and the Sheikh hear each other.',
+      joinHelpStaff: 'Enter the private recitation room to hear {name}.',
       othersNote: 'The Sheikh is in the private recitation room with {name} and will be back when it ends.',
     },
     revise: {
@@ -566,6 +568,7 @@ const en = {
       nobodyBody: 'Classmates appear here as they join the session.',
       roomTitle: 'Revising with {name}',
       roomHelp: 'Just the two of you, with equal controls. Finish the revision to go back to the group session.',
+      joinHelp: 'Enter the revision room so you and your classmate hear each other.',
       finish: 'Finish revision',
     },
     endWarning: 'Ending closes the line for everyone.',

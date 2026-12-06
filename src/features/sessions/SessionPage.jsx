@@ -646,6 +646,7 @@ function SessionVoice({ session, revision, onRevisionDone }) {
         title={staff ? t('sessions.privateRoom.titleStaff', { name: current.studentName }) : t('sessions.privateRoom.title')}
         help={staff ? t('sessions.privateRoom.helpStaff', { name: current.studentName }) : t('sessions.privateRoom.help')}
         variant="private"
+        joinHelp={staff ? t('sessions.privateRoom.joinHelpStaff', { name: current.studentName }) : t('sessions.privateRoom.joinHelp')}
         autoJoin
         micOnJoin
       />
@@ -659,6 +660,7 @@ function SessionVoice({ session, revision, onRevisionDone }) {
         tokenPath={`/api/v1/revisions/${revision.id}/voice/token`}
         title={t('sessions.revise.roomTitle', { name: other })}
         help={t('sessions.revise.roomHelp')}
+        joinHelp={t('sessions.revise.joinHelp')}
         variant="private"
         autoJoin
         micOnJoin

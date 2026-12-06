@@ -43,7 +43,7 @@ export function Button({
   return (
     <button type={type} className={classes} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {loading && <span className={styles.spinner} aria-hidden="true" />}
-      <span>{children}</span>
+      <span className={styles.content}>{children}</span>
     </button>
   );
 }

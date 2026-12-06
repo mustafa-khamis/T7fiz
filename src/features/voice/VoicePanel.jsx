@@ -91,8 +91,9 @@ const LeaveIcon = () => (
  * help           the line under the title once connected (who hears you here)
  * actions        extra controls next to "leave" (e.g. the Sheikh's "end session")
  * variant        'private' for the recitation and revision rooms (distinct look)
+ * joinHelp       the line shown before entering (what this room is)
  */
-export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, autoJoin = false, micOnJoin = false, reciting = false, reciter = null, help = null, actions = null, variant = 'group' }) {
+export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, autoJoin = false, micOnJoin = false, reciting = false, reciter = null, help = null, actions = null, variant = 'group', joinHelp = null }) {
   const { t } = useI18n();
   const { audioContainer, ...voice } = useVoiceRoom(tokenPath);
   const floorPath = sessionId ? `/api/v1/sessions/${sessionId}/voice/floor` : null;
@@ -162,7 +163,7 @@ export function VoicePanel({ tokenPath, sessionId = null, staff = false, title, 
             <HeadphonesIcon size={32} />
           </span>
           {staff && reciter && <Alert tone="warning">{t('voice.reciterWaiting', { name: reciter.name })}</Alert>}
-          <p className={styles.prejoinText}>{voice.status === 'closed' ? t('voice.closed') : staff ? t('voice.joinHelpStaff') : t('voice.joinHelp')}</p>
+          <p className={styles.prejoinText}>{voice.status === 'closed' ? t('voice.closed') : joinHelp ?? (staff ? t('voice.joinHelpStaff') : t('voice.joinHelp'))}</p>
           <Button loading={voice.status === 'connecting'} onClick={() => voice.join({ mic: micOnJoin })}>
             {voice.status === 'error' ? t('voice.retry') : t('voice.join')}
           </Button>
